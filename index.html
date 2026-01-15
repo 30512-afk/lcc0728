@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>元素週期表挑戰賽</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f0f4f8;
+        }
+
+        .element-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .element-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .period-grid {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(0, 1fr));
+            gap: 4px;
+        }
+
+        /* 元素分類配色 */
+        .alkali { background-color: #ff9d5c; }
+        .alkaline-earth { background-color: #ffde59; }
+        .transition-metal { background-color: #ffbd59; }
+        .post-transition { background-color: #5ce1e6; }
+        .metalloid { background-color: #7ed957; }
+        .nonmetal { background-color: #ff66c4; }
+        .noble-gas { background-color: #8c52ff; }
+        .lanthanide { background-color: #ff5757; }
+        .actinide { background-color: #cb6ce6; }
+
+        .hidden-screen { display: none; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="game-container" class="max-w-6xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden">
+        <!-- 頂部標題與導航 -->
+        <div class="bg-indigo-600 p-6 text-white text-center">
+            <h1 class="text-3xl font-bold mb-2">化學元素英雄榜</h1>
+            <p class="opacity-90">掌握元素週期表，成為化學大師！</p>
+        </div>
+
+        <!-- 主選單 -->
+        <div id="start-screen" class="p-12 text-center">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <button onclick="startGame('quiz')" class="p-8 border-4 border-indigo-100 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 transition-all group">
+                    <div class="text-5xl mb-4 group-hover:scale-110 transition-transform">🧪</div>
+                    <h2 class="text-2xl font-bold text-indigo-800 mb-2">元素辨識賽</h2>
+                    <p class="text-gray-600">根據符號猜測正確的元素名稱。</p>
+                </button>
+                <button onclick="startGame('reference')" class="p-8 border-4 border-indigo-100 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 transition-all group">
+                    <div class="text-5xl mb-4 group-hover:scale-110 transition-transform">📚</div>
+                    <h2 class="text-2xl font-bold text-indigo-800 mb-2">互動週期表</h2>
+                    <p class="text-gray-600">瀏覽並學習所有元素的詳細資訊。</p>
+                </button>
+            </div>
+        </div>
+
+        <!-- 遊戲畫面 -->
+        <div id="quiz-screen" class="hidden-screen p-8">
+            <div class="flex justify-between items-center mb-8">
+                <div class="text-xl font-bold">分數: <span id="score" class="text-indigo-600">0</span></div>
+                <div class="text-xl font-bold text-red-500" id="timer">時間: 30s</div>
+                <button onclick="showStartScreen()" class="text-gray-500 hover:text-red-500">返回選單</button>
+            </div>
+
+            <div class="text-center mb-12">
+                <div id="question-symbol" class="text-8xl font-black text-indigo-900 mb-4 h-32 flex items-center justify-center bg-gray-50 rounded-2xl">?</div>
+                <p class="text-gray-500 text-lg">這是哪一個元素的化學符號？</p>
+            </div>
+
+            <div id="options-grid" class="grid grid-cols-2 gap-4">
+                <!-- 選項按鈕會在這裡動態生成 -->
+            </div>
+        </div>
+
+        <!-- 週期表參考畫面 -->
+        <div id="reference-screen" class="hidden-screen p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">互動週期表 (前 36 號元素)</h2>
+                <button onclick="showStartScreen()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">返回主選單</button>
+            </div>
+            <div id="periodic-table-grid" class="period-grid">
+                <!-- 元素格會在這裡動態生成 -->
+            </div>
+            <div id="element-detail" class="mt-8 p-6 bg-gray-50 rounded-xl border border-gray-200 hidden">
+                <h3 id="detail-name" class="text-2xl font-bold text-indigo-800"></h3>
+                <p id="detail-desc" class="text-gray-600 mt-2"></p>
+            </div>
+        </div>
+
+        <!-- 結算畫面 -->
+        <div id="result-screen" class="hidden-screen p-12 text-center">
+            <h2 class="text-4xl font-bold mb-4">挑戰結束！</h2>
+            <p class="text-2xl mb-8">你的最終分數是：<span id="final-score" class="font-bold text-indigo-600">0</span></p>
+            <button onclick="showStartScreen()" class="px-8 py-4 bg-indigo-600 text-white rounded-full text-xl font-bold hover:bg-indigo-700 transition-colors shadow-lg">再玩一次</button>
+        </div>
+    </div>
+
+    <script>
+        const elements = [
+            { num: 1, symbol: 'H', name: '氫', category: 'nonmetal', desc: '宇宙中最豐富的元素。' },
+            { num: 2, symbol: 'He', name: '氦', category: 'noble-gas', desc: '用於氣球和低溫研究。' },
+            { num: 3, symbol: 'Li', name: '鋰', category: 'alkali', desc: '最輕的金屬，用於電池。' },
+            { num: 4, symbol: 'Be', name: '鈹', category: 'alkaline-earth', desc: '高熔點金屬，用於航太。' },
+            { num: 5, symbol: 'B', name: '硼', category: 'metalloid', desc: '用於玻璃和農業。' },
+            { num: 6, symbol: 'C', name: '碳', category: 'nonmetal', desc: '生命的基礎，存在於鑽石中。' },
+            { num: 7, symbol: 'N', name: '氮', category: 'nonmetal', desc: '大氣的主要成分。' },
+            { num: 8, symbol: 'O', name: '氧', category: 'nonmetal', desc: '呼吸必需，支撐燃燒。' },
+            { num: 9, symbol: 'F', name: '氟', category: 'nonmetal', desc: '最具反應性的元素。' },
+            { num: 10, symbol: 'Ne', name: '氖', category: 'noble-gas', desc: '用於霓虹燈廣告。' },
+            { num: 11, symbol: 'Na', name: '鈉', category: 'alkali', desc: '食鹽的重要成分。' },
+            { num: 12, symbol: 'Mg', name: '鎂', category: 'alkaline-earth', desc: '輕金屬，用於合金。' },
+            { num: 13, symbol: 'Al', name: '鋁', category: 'post-transition', desc: '用於包裝和飛機。' },
+            { num: 14, symbol: 'Si', name: '矽', category: 'metalloid', desc: '半導體產業的核心。' },
+            { num: 15, symbol: 'P', name: '磷', category: 'nonmetal', desc: '用於化肥和火柴。' },
+            { num: 16, symbol: 'S', name: '硫', category: 'nonmetal', desc: '具有獨特的黃色。' },
+            { num: 17, symbol: 'Cl', name: '氯', category: 'nonmetal', desc: '用於水消毒。' },
+            { num: 18, symbol: 'Ar', name: '氬', category: 'noble-gas', desc: '用於燈泡內部的惰性氣體。' },
+            { num: 19, symbol: 'K', name: '鉀', category: 'alkali', desc: '對神經系統至關重要。' },
+            { num: 20, symbol: 'Ca', name: '鈣', category: 'alkaline-earth', desc: '骨骼和牙齒的重要組成。' },
+            { num: 26, symbol: 'Fe', name: '鐵', category: 'transition-metal', desc: '鋼鐵的主要成分，血液含鐵。' },
+            { num: 29, symbol: 'Cu', name: '銅', category: 'transition-metal', desc: '優良的導電體。' },
+            { num: 30, symbol: 'Zn', name: '鋅', category: 'transition-metal', desc: '用於防鏽和電池。' },
+            { num: 35, symbol: 'Br', name: '溴', category: 'nonmetal', desc: '常溫下唯一的液態非金屬。' },
+            { num: 36, symbol: 'Kr', name: '氪', category: 'noble-gas', desc: '用於閃光燈。' },
+            { num: 47, symbol: 'Ag', name: '銀', category: 'transition-metal', desc: '最佳導電體，用於首飾。' },
+            { num: 79, symbol: 'Au', name: '金', category: 'transition-metal', desc: '貴金屬，具有高度延展性。' },
+            { num: 80, symbol: 'Hg', name: '汞', category: 'transition-metal', desc: '常溫下唯一的液態金屬（水銀）。' }
+        ];
+
+        let score = 0;
+        let timeLeft = 30;
+        let gameTimer;
+        let currentQuestion;
+
+        function showStartScreen() {
+            clearInterval(gameTimer);
+            hideAllScreens();
+            document.getElementById('start-screen').classList.remove('hidden-screen');
+        }
+
+        function hideAllScreens() {
+            ['start-screen', 'quiz-screen', 'reference-screen', 'result-screen'].forEach(id => {
+                document.getElementById(id).classList.add('hidden-screen');
+            });
+        }
+
+        function startGame(mode) {
+            hideAllScreens();
+            if (mode === 'quiz') {
+                score = 0;
+                timeLeft = 30;
+                document.getElementById('score').innerText = score;
+                document.getElementById('quiz-screen').classList.remove('hidden-screen');
+                startTimer();
+                nextQuestion();
+            } else if (mode === 'reference') {
+                document.getElementById('reference-screen').classList.remove('hidden-screen');
+                buildPeriodicTable();
+            }
+        }
+
+        function startTimer() {
+            document.getElementById('timer').innerText = `時間: ${timeLeft}s`;
+            gameTimer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer').innerText = `時間: ${timeLeft}s`;
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function nextQuestion() {
+            currentQuestion = elements[Math.floor(Math.random() * elements.length)];
+            document.getElementById('question-symbol').innerText = currentQuestion.symbol;
+
+            const options = [currentQuestion];
+            while (options.length < 4) {
+                const randomElem = elements[Math.floor(Math.random() * elements.length)];
+                if (!options.find(o => o.num === randomElem.num)) {
+                    options.push(randomElem);
+                }
+            }
+            options.sort(() => Math.random() - 0.5);
+
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+            options.forEach(option => {
+                const btn = document.createElement('button');
+                btn.className = 'p-6 bg-white border-2 border-gray-200 rounded-xl text-xl font-bold hover:bg-indigo-50 hover:border-indigo-400 transition-all';
+                btn.innerText = option.name;
+                btn.onclick = () => checkAnswer(option.num);
+                grid.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedNum) {
+            if (selectedNum === currentQuestion.num) {
+                score += 10;
+                document.getElementById('score').innerText = score;
+                // 正確提示
+                const qSymbol = document.getElementById('question-symbol');
+                qSymbol.classList.replace('text-indigo-900', 'text-green-500');
+                setTimeout(() => {
+                    qSymbol.classList.replace('text-green-500', 'text-indigo-900');
+                    nextQuestion();
+                }, 300);
+            } else {
+                timeLeft -= 2; // 錯了扣時間
+                const qSymbol = document.getElementById('question-symbol');
+                qSymbol.classList.replace('text-indigo-900', 'text-red-500');
+                setTimeout(() => {
+                    qSymbol.classList.replace('text-red-500', 'text-indigo-900');
+                    nextQuestion();
+                }, 300);
+            }
+        }
+
+        function endGame() {
+            clearInterval(gameTimer);
+            hideAllScreens();
+            document.getElementById('result-screen').classList.remove('hidden-screen');
+            document.getElementById('final-score').innerText = score;
+        }
+
+        function buildPeriodicTable() {
+            const grid = document.getElementById('periodic-table-grid');
+            grid.innerHTML = '';
+            
+            // 簡化版的座標系統 (只顯示前幾排做示例)
+            const tableLayout = [
+                {n:1, x:1, y:1}, {n:2, x:18, y:1},
+                {n:3, x:1, y:2}, {n:4, x:2, y:2}, {n:5, x:13, y:2}, {n:6, x:14, y:2}, {n:7, x:15, y:2}, {n:8, x:16, y:2}, {n:9, x:17, y:2}, {n:10, x:18, y:2},
+                {n:11, x:1, y:3}, {n:12, x:2, y:3}, {n:13, x:13, y:3}, {n:14, x:14, y:3}, {n:15, x:15, y:3}, {n:16, x:16, y:3}, {n:17, x:17, y:3}, {n:18, x:18, y:3}
+            ];
+
+            for(let row=1; row<=3; row++) {
+                for(let col=1; col<=18; col++) {
+                    const pos = tableLayout.find(p => p.x === col && p.y === row);
+                    const cell = document.createElement('div');
+                    
+                    if (pos) {
+                        const el = elements.find(e => e.num === pos.n);
+                        cell.className = `aspect-square flex flex-col items-center justify-center cursor-pointer rounded-sm text-[10px] sm:text-xs font-bold text-white element-card ${el.category}`;
+                        cell.innerHTML = `<div>${el.num}</div><div class="text-sm sm:text-base">${el.symbol}</div>`;
+                        cell.onclick = () => showDetail(el);
+                    } else {
+                        cell.className = 'aspect-square';
+                    }
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        function showDetail(el) {
+            const detail = document.getElementById('element-detail');
+            detail.classList.remove('hidden');
+            document.getElementById('detail-name').innerText = `${el.name} (${el.symbol}) - 原子序 ${el.num}`;
+            document.getElementById('detail-desc').innerText = el.desc;
+        }
+    </script>
+</body>
+</html>
